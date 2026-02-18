@@ -2,179 +2,340 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Reading Coach</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Reading Coach Pro</title>
     <style>
-        :root { --primary: #6c5ce7; --bg: #f8f9fa; --text: #2d3436; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-        .phone { width: 350px; height: 700px; background: white; border: 12px solid #222; border-radius: 40px; box-shadow: 0 20px 50px rgba(0,0,0,0.1); position: relative; display: flex; flex-direction: column; overflow: hidden; }
+        :root { --primary: #6c5ce7; --success: #00b894; --bg: #dfe6e9; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; justify-content: center; height: 100vh; margin: 0; overflow: hidden; }
         
-        /* Header */
-        .header { background: var(--primary); color: white; padding: 25px 20px 15px; text-align: center; }
-        .level-pill { background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 14px; }
+        .app-frame { 
+            width: 100%; max-width: 450px; height: 100%; background: white; 
+            display: flex; flex-direction: column; position: relative;
+        }
 
-        /* Book Area */
-        .book-area { flex-grow: 1; padding: 30px 20px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
-        .word { font-size: 28px; cursor: pointer; padding: 2px 4px; border-radius: 5px; display: inline-block; transition: 0.2s; }
+        /* HEADER */
+        .header { background: var(--primary); color: white; padding: 15px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1); z-index: 2; }
+        .level-badge { background: rgba(0,0,0,0.2); padding: 5px 15px; border-radius: 20px; font-weight: bold; font-size: 14px; }
+
+        /* MAIN CONTENT AREA */
+        .content-area { flex-grow: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        /* TEXT STYLING */
+        .story-text { font-size: 24px; line-height: 1.6; text-align: left; }
+        .word { cursor: pointer; padding: 2px 4px; border-radius: 4px; display: inline-block; }
         .word:hover { background: #eee; }
-        .word.manual { background: #55efc4; color: #003d2b; font-weight: bold; }
+        .word.manual-correct { background: #55efc4; color: #003d2b; }
+        .word.missed { border-bottom: 2px solid #ff7675; }
 
-        /* Controls */
-        .controls { padding: 20px; background: white; border-top: 1px solid #eee; }
-        .btn-mic { width: 100%; padding: 15px; border-radius: 30px; border: none; background: #ff7675; color: white; font-size: 18px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
-        .btn-mic.listening { background: #d63031; animation: pulse 1s infinite; }
+        /* QUIZ MODE STYLES */
+        .quiz-container { text-align: center; width: 100%; display: none; }
+        .quiz-btn { display: block; width: 100%; padding: 15px; margin: 10px 0; border: 2px solid #eee; background: white; border-radius: 10px; font-size: 18px; cursor: pointer; }
+        .quiz-btn:hover { background: #f1f2f6; border-color: var(--primary); }
+
+        /* CONTROLS */
+        .controls { padding: 20px; background: white; border-top: 1px solid #eee; z-index: 2; }
+        .mic-btn { width: 100%; padding: 18px; border-radius: 50px; border: none; background: #ff7675; color: white; font-size: 20px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(255, 118, 117, 0.4); }
+        .mic-btn.listening { background: #d63031; animation: pulse 1.5s infinite; }
+
+        /* OVERLAYS */
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--primary); color: white; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 100; text-align: center; }
         
-        /* Celebration Overlay */
-        #celebration { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--primary); color: white; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 10; text-align: center; }
-        
-        .feedback { font-size: 12px; color: #636e72; text-align: center; margin-top: 10px; }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
     </style>
 </head>
 <body>
 
-<div class="phone">
-    <div id="celebration">
-        <h1>🌟 LEVEL UP! 🌟</h1>
-        <p id="celebration-text"></p>
+<div class="app-frame">
+    <div id="celebration" class="overlay">
+        <h1 style="font-size: 60px; margin: 0;">🌟</h1>
+        <h2>Level Up!</h2>
+        <p>You are now on Level <span id="new-level-disp"></span></p>
+        <button onclick="hideOverlay()" style="margin-top:20px; padding:10px 30px; border:none; border-radius:20px; font-size:18px; color:var(--primary); background:white; font-weight:bold;">Continue</button>
     </div>
 
     <div class="header">
-        <div style="margin-bottom: 5px;">Reading Coach</div>
-        <span class="level-pill" id="level-tag">DRA Level: A1</span>
+        <div style="font-size: 12px; opacity: 0.8; margin-bottom: 5px;">READING COACH</div>
+        <span class="level-badge" id="level-indicator">Level 1</span>
     </div>
 
-    <div class="book-area" id="book-content">
+    <div class="content-area">
+        <div id="reading-mode" class="story-text">
+            </div>
+
+        <div id="quiz-mode" class="quiz-container">
+            <h3 id="quiz-question">Question goes here?</h3>
+            <div id="quiz-options"></div>
         </div>
+    </div>
 
     <div class="controls">
-        <div id="transcript" style="font-size: 12px; color: #aaa; margin-bottom: 10px; height: 15px; text-align: center;"></div>
-        <button class="btn-mic" id="mic-btn" onclick="toggleMic()">🎤 Start Reading</button>
-        <div class="feedback">Parent: Tap a word if the AI missed it!</div>
+        <div id="status-text" style="text-align:center; font-size:12px; color:#b2bec3; margin-bottom:10px; height:15px;">Ready to read</div>
+        <button id="mic-btn" class="mic-btn" onclick="toggleListening()">🎤 Start Reading</button>
         
-        <div style="margin-top: 15px; display: flex; gap: 5px;">
-            <button onclick="simulate(true)" style="flex:1; font-size: 10px;">Simulate Success</button>
-            <button onclick="simulate(false)" style="flex:1; font-size: 10px;">Simulate Fail</button>
+        <div style="margin-top:10px; display:flex; gap:5px; opacity:0.5;">
+            <button onclick="debugSimulate(100)" style="flex:1; font-size:10px;">Sim 100%</button>
+            <button onclick="debugSimulate(80)" style="flex:1; font-size:10px;">Sim Fail</button>
         </div>
     </div>
 </div>
 
 <script>
-    let level = 1;
+    // --- APP STATE ---
+    let currentLevel = 1; // Start at 1
     let problemBank = [];
-    let currentText = "";
-    let manualCorrects = new Set();
     let isListening = false;
-
-    // DRA Content Logic
-    const DRA_MAP = {
-        1: ["I see a cat.", "I see the dog.", "I am happy."],
-        2: ["Look at the big car.", "Here is my ball.", "I like my house."],
-        3: ["The little bird can fly.", "We can go to play.", "Look at the red apple."]
+    let manualCorrects = new Set();
+    
+    // "Active" story data
+    let currentStory = { text: "", question: "", answer: "", options: [] };
+    
+    // --- CONTENT GENERATOR (MAD LIBS ENGINE) ---
+    const VOCAB = {
+        names: ["Sam", "Pat", "Tom", "Lily", "Ben"],
+        animals: ["cat", "dog", "frog", "bird", "fish"],
+        colors: ["red", "blue", "green", "big", "little"],
+        actions: ["runs", "jumps", "plays", "sleeps", "sits"],
+        places: ["park", "shop", "zoo", "school", "house"],
+        objects: ["ball", "car", "hat", "box", "apple"]
     };
 
-    function generateBook() {
-        const templates = DRA_MAP[level] || ["Reading is very fun today!"];
-        let text = templates[Math.floor(Math.random() * templates.length)];
+    function generateStoryContent() {
+        const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
         
+        let text = "";
+        let q = null; // Question object
+
+        // LEVEL 1-2: Simple Patterns
+        if (currentLevel <= 2) {
+            const animal = rand(VOCAB.animals);
+            const color = rand(VOCAB.colors);
+            text = `I see the ${color} ${animal}. The ${animal} is ${rand(VOCAB.colors)}.`;
+            // Simple question (Level 1-4 has no questions usually, but logic is here)
+        } 
+        // LEVEL 3-4: Action Sentences
+        else if (currentLevel <= 4) {
+            const name = rand(VOCAB.names);
+            const action = rand(VOCAB.actions);
+            text = `${name} ${action} with the ${rand(VOCAB.objects)}. Look at ${name} go!`;
+        }
+        // LEVEL 5+: Complex Sentences + QUESTIONS ACTIVE
+        else {
+            const name = rand(VOCAB.names);
+            const place = rand(VOCAB.places);
+            const object = rand(VOCAB.objects);
+            text = `${name} went to the ${place}. ${name} lost a ${object}. "Where is my ${object}?" said ${name}.`;
+            
+            // Set up Quiz Data
+            q = {
+                question: `What did ${name} lose?`,
+                answer: object,
+                options: [object, rand(VOCAB.objects), rand(VOCAB.objects)].sort(() => Math.random() - 0.5)
+            };
+        }
+
+        // Logic: Inject Problem Words if they exist
         if (problemBank.length > 0) {
-            text += ` Look at the ${problemBank[0]}.`;
+            const struggle = problemBank[0];
+            text += ` Can you say ${struggle}?`;
         }
 
-        currentText = text;
+        return { text, q };
+    }
+
+    function loadNewBook() {
+        const content = generateStoryContent();
+        currentStory.text = content.text;
+        
+        if (content.q) {
+            currentStory.question = content.q.question;
+            currentStory.answer = content.q.answer;
+            currentStory.options = content.q.options;
+        } else {
+            currentStory.question = null; // No quiz for low levels
+        }
+
         manualCorrects.clear();
-        renderWords();
-        document.getElementById('level-tag').innerText = `DRA Level: ${level}`;
+        document.getElementById('level-indicator').innerText = `Level ${currentLevel}`;
+        
+        // Render Text
+        const html = currentStory.text.split(" ").map((word, i) => 
+            `<span class="word" id="w-${i}" onclick="toggleCorrection(${i})">${word}</span>`
+        ).join(" ");
+        
+        document.getElementById('reading-mode').innerHTML = html;
+        document.getElementById('reading-mode').style.display = 'block';
+        document.getElementById('quiz-mode').style.display = 'none';
+        document.getElementById('status-text').innerText = "Tap mic to read";
     }
 
-    function renderWords() {
-        const container = document.getElementById('book-content');
-        container.innerHTML = currentText.split(' ').map((word, i) => 
-            `<span class="word" id="word-${i}" onclick="toggleWord(${i})">${word}</span>`
-        ).join(' ');
-    }
-
-    function toggleWord(i) {
-        const el = document.getElementById(`word-${i}`);
-        if (manualCorrects.has(i)) {
-            manualCorrects.delete(i);
-            el.classList.remove('manual');
+    // --- PARENT CORRECTION ---
+    window.toggleCorrection = (index) => {
+        const el = document.getElementById(`w-${index}`);
+        if (manualCorrects.has(index)) {
+            manualCorrects.delete(index);
+            el.classList.remove('manual-correct');
         } else {
-            manualCorrects.add(i);
-            el.classList.add('manual');
+            manualCorrects.add(index);
+            el.classList.add('manual-correct');
         }
-    }
+    };
 
-    // Speech Engine
+    // --- SPEECH RECOGNITION (WITH TIMEOUT FIX) ---
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+    let recognition;
+    let finalTranscript = "";
 
-    if (recognition) {
-        recognition.onresult = (e) => {
-            const result = e.results[0][0].transcript;
-            document.getElementById('transcript').innerText = `Heard: "${result}"`;
-            processReading(result);
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = true; // IMPORTANT: Keeps it running
+        recognition.interimResults = true;
+        recognition.lang = 'en-US';
+
+        recognition.onstart = () => {
+            isListening = true;
+            document.getElementById('status-text').innerText = "Listening...";
+            document.getElementById('mic-btn').innerText = "🛑 Stop & Grade";
+            document.getElementById('mic-btn').classList.add('listening');
         };
+
         recognition.onend = () => {
-            isListening = false;
-            document.getElementById('mic-btn').innerText = "🎤 Start Reading";
-            document.getElementById('mic-btn').classList.remove('listening');
+            // AUTO-RESTART LOOP: If we didn't explicitly stop, restart!
+            if (isListening) {
+                try { recognition.start(); } catch(e) {};
+            } else {
+                document.getElementById('mic-btn').innerText = "🎤 Start Reading";
+                document.getElementById('mic-btn').classList.remove('listening');
+            }
         };
+
+        recognition.onresult = (event) => {
+            let interim = "";
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) {
+                    finalTranscript += event.results[i][0].transcript + " ";
+                } else {
+                    interim += event.results[i][0].transcript;
+                }
+            }
+            document.getElementById('status-text').innerText = `Heard: "${interim.substring(0, 30)}..."`;
+        };
+    } else {
+        alert("Your browser does not support Speech Recognition. Try Chrome or Safari.");
     }
 
-    function toggleMic() {
-        if (!recognition) return alert("Speech not supported");
+    function toggleListening() {
+        if (!recognition) return;
+
         if (isListening) {
+            // STOPPED MANUALLY -> GRADE IT
+            isListening = false;
             recognition.stop();
+            processGrading(finalTranscript);
+            finalTranscript = ""; // Reset for next time
         } else {
+            // STARTED
+            finalTranscript = "";
             isListening = true;
-            document.getElementById('mic-btn').innerText = "🛑 Finish";
-            document.getElementById('mic-btn').classList.add('listening');
             recognition.start();
         }
     }
 
-    function processReading(spoken) {
-        const targetWords = currentText.toLowerCase().replace(/[.,!]/g, "").split(' ');
-        const spokenWords = spoken.toLowerCase().split(' ');
+    // --- GRADING ENGINE ---
+    function processGrading(spokenText) {
+        const cleanSpoken = spokenText.toLowerCase().replace(/[.,!?"']/g, "").split(/\s+/);
+        const cleanTarget = currentStory.text.toLowerCase().replace(/[.,!?"']/g, "").split(/\s+/);
         
         let hits = 0;
-        let missed = [];
+        let missedWords = [];
 
-        targetWords.forEach((word, i) => {
-            if (spokenWords.includes(word) || manualCorrects.has(i)) {
+        cleanTarget.forEach((word, index) => {
+            if (cleanSpoken.includes(word) || manualCorrects.has(index)) {
                 hits++;
             } else {
-                missed.push(word);
+                missedWords.push(word);
             }
         });
 
-        const acc = (hits / targetWords.length) * 100;
-        
-        if (acc >= 96) {
-            document.getElementById('celebration-text').innerText = `You reached ${Math.round(acc)}% accuracy!`;
-            document.getElementById('celebration').style.display = 'flex';
-            level++;
-            problemBank = []; // Clear bank on level up
-            setTimeout(() => {
-                document.getElementById('celebration').style.display = 'none';
-                generateBook();
-            }, 3000);
-        } else if (acc < 90) {
-            problemBank = [...new Set([...problemBank, ...missed])];
-            alert(`Accuracy: ${Math.round(acc)}%. Let's try again with these words!`);
-            generateBook();
+        let accuracy = Math.round((hits / cleanTarget.length) * 100);
+        if (isNaN(accuracy)) accuracy = 0;
+
+        handleDecision(accuracy, missedWords);
+    }
+
+    function handleDecision(accuracy, missedWords) {
+        if (accuracy >= 96) {
+            // SUCCESS
+            if (currentLevel >= 5 && currentStory.question) {
+                startQuizMode(); // Go to quiz instead of instant level up
+            } else {
+                triggerLevelUp(); // Instant level up for low levels
+            }
+        } else if (accuracy < 90) {
+            // FAIL
+            alert(`Accuracy: ${accuracy}%. Let's practice!`);
+            problemBank = [...new Set([...problemBank, ...missedWords])]; // Add unique missed words
+            loadNewBook(); // Generate SIMILAR book (same level)
         } else {
-            alert(`Accuracy: ${Math.round(acc)}%. Good job!`);
-            generateBook();
+            // NEUTRAL (90-95%)
+            alert(`Good reading! (${accuracy}%) Let's try another one.`);
+            loadNewBook();
         }
     }
 
-    function simulate(success) {
-        processReading(success ? currentText : "the");
+    // --- QUIZ LOGIC ---
+    function startQuizMode() {
+        document.getElementById('reading-mode').style.display = 'none';
+        document.getElementById('quiz-mode').style.display = 'block';
+        document.getElementById('status-text').innerText = "Answer the question";
+        
+        document.getElementById('quiz-question').innerText = currentStory.question;
+        
+        const optsContainer = document.getElementById('quiz-options');
+        optsContainer.innerHTML = "";
+        
+        currentStory.options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'quiz-btn';
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(opt);
+            optsContainer.appendChild(btn);
+        });
     }
 
-    generateBook();
+    function checkAnswer(selected) {
+        if (selected === currentStory.answer) {
+            triggerLevelUp();
+        } else {
+            alert("Oops! Try reading the story again.");
+            document.getElementById('quiz-mode').style.display = 'none';
+            document.getElementById('reading-mode').style.display = 'block';
+        }
+    }
+
+    // --- VISUALS ---
+    function triggerLevelUp() {
+        // Clear problems on level up
+        problemBank = []; 
+        currentLevel++;
+        
+        document.getElementById('new-level-disp').innerText = currentLevel;
+        document.getElementById('celebration').style.display = 'flex';
+    }
+
+    window.hideOverlay = () => {
+        document.getElementById('celebration').style.display = 'none';
+        loadNewBook();
+    };
+
+    // --- DEBUG ---
+    window.debugSimulate = (score) => {
+        if(score === 100) processGrading(currentStory.text); // Perfect
+        else processGrading("The the the"); // Fail
+    };
+
+    // Init
+    loadNewBook();
+
 </script>
 </body>
 </html>
